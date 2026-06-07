@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emotion Companion | 妳的心靈守護夥伴</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --bg-cream: #FEE3D7;
+            --chat-ai-bg: #FFF1DF;
+            --primary-purple: #B9ABD3;
+            --chip-border: #EBDAC1;
+            --cta-green: #AFCF69;
+            --text-main: #555;
+            
+            --bg-dark: var(--bg-cream);
+            --neon-color: var(--primary-purple);
+            --accent: var(--primary-purple);
+            --danger: #FF5252;
+            --success: var(--cta-green);
+            --warning: #FF9800;
+            --mic-active: #ff4757;
+        }
+
+        /* 系統提示 Toast 樣式 */
+        .toast-msg {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            padding: 12px 25px; border-radius: 30px; z-index: 10000;
+            font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.5s ease; color: white; text-align: center;
+        }
+
+        /* 零失誤音樂初始化遮罩 */
+        #initOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-cream); z-index: 99999;
+            display: flex; justify-content: center; align-items: center;
+            transition: opacity 0.8s ease; cursor: pointer;
+        }
+        
+        /* 極簡音樂開關 */
+        .simple-music-btn {
+            position: fixed; top: 20px; right: 20px; z-index: 9000;
+            background: rgba(255, 255, 255, 0.9); border: 2px solid var(--primary-purple);
+            border-radius: 50%; width: 45px; height: 45px; font-size: 1.2rem;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.3s;
+        }
+        .simple-music-btn:hover { transform: scale(1.1); }
+        
+        body {
+            background-color: var(--bg-cream);
+            background-image: linear-gradient(rgba(240, 180, 180, 0.2) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(240, 180, 180, 0.2) 1px, transparent 1px);
+            background-size: 20px 20px;
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: all 1s ease;
+            color: var(--text-main);
+        }
+
+        body.auto-breathe { }
+        body.doing-exercise { animation: exerciseBreathe 4s infinite ease-in-out; }
+        @keyframes exerciseBreathe {
+            0%, 100% { background-color: var(--bg-cream); }
+            50% { background-color: #fff0ea; }
+        }
+
+        #welcomeOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-cream); z-index: 1000;
+            display: flex; flex-direction: column; align-items: center;
+            color: var(--text-main); text-align: center; transition: 0.8s ease; 
+            overflow-y: auto; padding: 40px 0;
+        }
+        #welcomeOverlay.fade-out { opacity: 0; pointer-events: none; transform: scale(1.1); }
+
+        .welcome-card {
+            background: #ffffff;
+            padding: 30px; border-radius: 40px; border: none;
+            max-width: 500px; width: 90%; box-shadow: 0 15px 35px rgba(0,0,0,0.06);
+            z-index: 1001; position: relative;
+        }
+
+        .role-selector { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 20px; }
+        .role-btn {
+            padding: 12px 5px; border-radius: 20px; border: 1.5px solid var(--chip-border);
+            background: transparent; color: var(--text-main); cursor: pointer; transition: 0.3s;
+            font-weight: bold; font-size: 0.85rem;
+        }
+        .role-btn.active { background: var(--primary-purple); color: white; border-color: var(--primary-purple); transform: translateY(-3px); box-shadow: 0 4px 10px rgba(185, 171, 211, 0.4); }
+
+        .form-section { margin-top: 25px; display: none; text-align: left; width: 100%; }
+        .greeting-text { font-size: 1.15rem; color: var(--text-main); line-height: 1.6; margin-bottom: 25px; text-align: center; font-weight: 500; }
+        
+        .input-group { margin-bottom: 12px; position: relative; }
+        .input-glow {
+            background: #fdfdfd; border: 1.5px solid var(--chip-border);
+            padding: 14px 20px; border-radius: 20px; color: var(--text-main); font-size: 1.1rem; outline: none; width: 100%; box-sizing: border-box;
+            position: relative; z-index: 1200; transition: 0.3s;
+        }
+        .input-glow:focus { border-color: var(--primary-purple); box-shadow: 0 0 10px rgba(185, 171, 211, 0.2); }
+        .input-glow::placeholder { color: #bbb; }
+
+        .btn-scan {
+            background: #fdfdfd; border: 1.5px dashed var(--primary-purple);
+            color: var(--primary-purple); padding: 12px; border-radius: 15px; margin: 10px 0;
+            cursor: pointer; width: 100%; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s;
+        }
+        .btn-scan:hover { background: rgba(185, 171, 211, 0.1); }
+        #scanner-container { width: 100%; border-radius: 15px; overflow: hidden; display: none; margin-bottom: 15px; background: #000; }
+
+        .btn-welcome {
+            padding: 18px 45px; border-radius: 50px; border: none;
+            background: var(--cta-green);
+            color: white; font-size: 1.2rem; font-weight: bold; cursor: pointer;
+            width: 100%; margin-top: 15px; position: relative; z-index: 1200;
+            box-shadow: 0 4px 15px rgba(175, 207, 105, 0.4); transition: 0.3s;
+        }
+        .btn-welcome:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(175, 207, 105, 0.6); }
+
+        .main-container {
+            background: #ffffff;
+            width: 95%; max-width: 950px; padding: 20px; border-radius: 40px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.06); text-align: center; z-index: 10;
+            border: none; display: none; height: 92vh; 
+            flex-direction: column; position: relative; align-self: center; margin-top: 4vh;
+        }
+
+        .top-icon-container { display: flex; justify-content: center; margin-bottom: 8px; flex-shrink: 0; }
+        
+        .chat-section { flex: 1; display: flex; flex-direction: column; overflow: hidden; margin-bottom: 10px; }
+        
+        #speech-bubble {
+            background: transparent; padding: 10px; border-radius: 25px; 
+            border: none; margin: 0 10px; box-shadow: none;
+            flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 15px;
+            scroll-behavior: smooth;
+        }
+
+        .msg-ai {
+            align-self: flex-start; background: var(--chat-ai-bg); color: #555; padding: 12px 18px; 
+            border-radius: 20px 20px 20px 0; max-width: 85%; font-size: 1.1rem; 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03); line-height: 1.6; text-align: left;
+            position: relative; margin-left: 5px; border: 1px solid rgba(255, 241, 223, 0.8);
+        }
+        .msg-ai::before {
+            content: ''; position: absolute; left: -8px; bottom: 0; width: 0; height: 0;
+            border-bottom: 12px solid var(--chat-ai-bg); border-left: 12px solid transparent;
+        }
+        .msg-user {
+            align-self: flex-end; background: var(--primary-purple); color: white; padding: 12px 18px; 
+            border-radius: 20px 20px 0 20px; max-width: 85%; font-size: 1.1rem; 
+            box-shadow: 0 2px 8px rgba(185, 171, 211, 0.3); line-height: 1.6; text-align: left;
+            position: relative; margin-right: 5px;
+        }
+        .msg-user::before {
+            content: ''; position: absolute; right: -8px; bottom: 0; width: 0; height: 0;
+            border-bottom: 12px solid var(--primary-purple); border-right: 12px solid transparent;
+        }
+
+        .thinking-dots { letter-spacing: 2px; font-weight: bold; animation: blink 1.5s infinite; }
+        @keyframes blink { 0% { opacity: 0.2; } 50% { opacity: 1; } 100% { opacity: 0.2; } }
+
+        .selector-section { flex: 3; display: none; flex-direction: column; overflow: hidden; }
+        
+        .tab-nav { display: flex; gap: 20px; justify-content: center; margin-bottom: 15px; border-bottom: 2px solid #f0f0f0; padding-bottom: 5px; }
+        .tab-btn { background: transparent; color: #aaa; border: none; font-size: 1.05rem; cursor: pointer; padding: 10px 15px; border-bottom: 3px solid transparent; transition: 0.3s; font-weight: 500; }
+        .tab-btn.active { color: var(--primary-purple); border-bottom-color: var(--primary-purple); font-weight: bold; }
+
+        .card-wall { flex: 1; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 10px; padding: 10px; background: transparent; }
+        .card-btn { flex: 0 0 auto; padding: 8px 18px; border-radius: 25px; border: 1.5px solid var(--chip-border); background: #fff; cursor: pointer; font-size: 0.95rem; text-align: center; display: inline-flex; align-items: center; justify-content: center; transition: 0.2s; color: var(--text-main); }
+        .card-btn:hover { border-color: var(--primary-purple); background: #fafafa; }
+
+        .input-control-area { margin-top: 10px; display: none; flex-direction: column; gap: 8px; }
+        .btn-finish-chat { background: transparent; border: 1.5px dashed var(--primary-purple); color: var(--primary-purple); padding: 10px; border-radius: 20px; cursor: pointer; font-size: 0.9rem; font-weight: bold; margin: 0 15px; transition: 0.3s; }
+        .btn-finish-chat:hover { background: rgba(185, 171, 211, 0.05); }
+        .chat-input-area { background: #f9f9f9; padding: 10px 15px; border-radius: 30px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.02); display: flex; gap: 8px; align-items: center; margin: 0 10px; border: 1px solid #eee; }
+        .chat-input { flex: 1; border: none; background: transparent; padding: 10px 15px; outline: none; font-size: 1rem; color: var(--text-main); }
+        .btn-icon { background: var(--primary-purple); color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.3s; box-shadow: 0 3px 8px rgba(185, 171, 211, 0.4); }
+        .btn-icon:hover { transform: scale(1.05); }
+        .btn-mic.active { background: var(--mic-active) !important; animation: mic-pulse 1.2s infinite; }
+        
+        .mind-painting-container { width: 100%; height: 200px; border-radius: 20px; margin-top: 12px; overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.1); background: #fff; border: 4px solid #fff; }
+        #paintingCanvas { width: 100%; height: 100%; display: block; }
+
+        #dashboardContainer { width: 95%; max-width: 1000px; height: 85vh; background: #fff; border-radius: 40px; padding: 25px; display: none; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.3); z-index: 2000; overflow-y: auto; align-self: center; margin-top: 4vh; }
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-top: 20px; }
+        .summary-card-item { background: #f9f9fb; border-radius: 20px; padding: 20px; border: 1px solid #eee; position: relative; text-align: left; box-shadow: 0 5px 15px rgba(0,0,0,0.03); transition: 0.3s; }
+        .summary-card-item:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.08); }
+        .risk-high { border-left: 6px solid var(--danger); }
+        .risk-normal { border-left: 6px solid var(--success); }
+        .stu-id-badge { background: #e0dced; color: var(--accent); padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; display: inline-block; margin-bottom: 10px; }
+        .btn-detail { background: var(--accent); color: white; border: none; padding: 8px 15px; border-radius: 10px; margin-top: 15px; cursor: pointer; width: 100%; font-size: 0.9rem; }
+        
+        /* 移除原本的 detailsModal 樣式，新增 recordDetailContainer 樣式 */
+        #recordDetailContainer { width: 95%; max-width: 1000px; height: 90vh; background: #fff; border-radius: 40px; padding: 30px; display: none; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.3); z-index: 2000; overflow-y: auto; align-self: center; margin-top: 4vh; position: relative; }
+        .back-btn { background: #eee; border: none; padding: 10px 20px; border-radius: 15px; cursor: pointer; font-weight: bold; margin-bottom: 20px; align-self: flex-start; display: flex; align-items: center; gap: 8px; transition: 0.3s; }
+        .back-btn:hover { background: #e0e0e0; transform: translateX(-3px); }
+        .detail-content-area { background: #fafafa; border-radius: 20px; padding: 25px; margin-top: 15px; border: 1px solid #eee; }
+        
+        .chat-log-box { background: #fff; padding: 15px; border-radius: 15px; font-size: 0.95rem; line-height: 1.6; max-height: 350px; overflow-y: auto; margin-top: 10px; border: 1px solid #eee; display: flex; flex-direction: column; gap: 10px; }
+        .ai-advice-box { background: #fff5f5; border-left: 4px solid var(--danger); padding: 15px; border-radius: 10px; margin-top: 15px; }
+        .cards-selected-box { background: #fdfbff; padding: 15px; border-radius: 10px; border: 1px solid #eee; margin-top: 15px; font-size: 0.95rem; color: #444; line-height: 1.6; }
+        
+        /* 學生心情記事本按鈕 */
+        .btn-notebook { background: transparent; border: 1.5px solid var(--cta-green); color: var(--cta-green); padding: 12px; border-radius: 15px; margin-top: 15px; cursor: pointer; width: 100%; font-size: 1rem; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.3s; }
+        .btn-notebook:hover { background: rgba(175, 207, 105, 0.1); }
+
+        /* 保存紀錄用的畫布容器樣式 */
+        .saved-painting-container { width: 100%; height: 200px; border-radius: 15px; margin-bottom: 20px; overflow: hidden; background: #fff; border: 2px solid #eee; }
+
+        /* --- 新增：知情同意書樣式 --- */
+        .consent-content {
+            height: 140px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #fdfdfd;
+            border: 1px solid var(--chip-border);
+            border-radius: 15px;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            line-height: 1.6;
+            margin-top: 10px;
+            text-align: left;
+        }
+        /* 自訂捲動軸，讓視覺更融入現有風格 */
+        .consent-content::-webkit-scrollbar { width: 6px; }
+        .consent-content::-webkit-scrollbar-thumb { background: var(--primary-purple); border-radius: 3px; }
+        .consent-content::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 3px; }
+
+        /* 按鈕禁用狀態（未勾選前） */
+        .btn-welcome:disabled {
+            background: #cccccc;
+            color: #888888;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        .btn-welcome:disabled:hover { transform: none; }
+    </style>
+</head>
+<body class="auto-breathe">
+
+<!-- 零失誤音訊初始化前置畫面 -->
+<div id="initOverlay">
+    <div class="welcome-card" style="text-align: center;">
+        <h2 style="color: var(--primary-purple); margin-bottom: 15px;">🌸 情緒陪伴者</h2>
+        
+        <div style="margin-bottom: 25px; background: #fdfbff; padding: 15px; border-radius: 15px; border: 1.5px dashed var(--primary-purple); text-align: left;">
+            <b style="color:var(--accent); font-size:0.95rem; display:block; margin-bottom:8px;">🎤 語音陪伴設定</b>
+            <p style="font-size: 0.85rem; color: #777; margin-top: 0; margin-bottom: 12px;">開啟麥克風，讓大姊姊可以直接聽妳說話喔！</p>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#555; font-size:0.95rem; font-weight: bold;">
+                <input type="checkbox" id="useMicCheckbox" style="width:18px; height:18px; cursor:pointer;">
+                好的，我想要用語音聊天
+            </label>
+        </div>
+
+        <button class="btn-welcome" onclick="startAppWithAudioAndMic()" style="width: 100%; margin-top: 10px;">
+            點擊開始體驗
+        </button>
+        <p style="color: #aaa; font-size: 0.85rem; margin-top: 15px;">(將會開啟舒緩鋼琴輕音樂)</p>
+    </div>
+</div>
+
+<!-- 極簡音樂控制按鈕 -->
+<button class="simple-music-btn" id="simpleMusicBtn" onclick="toggleBgm()" style="display: none;">🎵</button>
+
+<div id="welcomeOverlay">
+    <div class="welcome-card">
+        <div class="top-icon-container" style="margin-bottom: 15px;">
+            <svg viewBox="0 0 24 24" width="50" height="50" stroke="var(--primary-purple)" stroke-width="2" fill="var(--chat-ai-bg)" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22v-7"></path>
+                <path d="M9.5 15c-3-2.5-4-6.5-1.5-10 1.5 2 2.5 4 4 4s2.5-2 4-4c2.5 3.5 1.5 7.5-1.5 10-1 1-2.5 1-5 0z"></path>
+            </svg>
+        </div>
+        <h2 style="margin: 0; color: var(--text-main);">妳好呀！</h2>
+        <p style="font-size: 0.95rem; color: #888; margin-bottom: 20px;">我是妳的情緒小夥伴，告訴我妳是誰吧：</p>
+        
+        <div class="role-selector">
+            <button type="button" class="role-btn active" id="role-student" onclick="selectRole('student')">我是學生</button>
+            <button type="button" class="role-btn" id="role-teacher" onclick="selectRole('teacher')">我是老師</button>
+            <button type="button" class="role-btn" id="role-parent" onclick="selectRole('parent')">我是家長</button>
+        </div>
+
+        <div id="form-student" class="form-section" style="display: block;">
+            <p class="greeting-text">嗨咯!我是你的情緒小機器人，<br>可以讓我掃描妳的專屬QR碼嗎?</p>
+            
+            <button type="button" class="btn-scan" onclick="openRealScanner()">📷 開啟相機掃描 QR 碼</button>
+            <div id="scanner-container"></div>
+
+            <div class="input-group" style="margin-top: 15px;">
+                <label style="font-size:0.85rem; color: #777; display:block; margin-bottom: 5px;">或手動輸入學生代碼 (範例：A01-1)</label>
+                <input type="text" id="stu-id" class="input-glow" placeholder="輸入學號代碼" autocomplete="off">
+            </div>
+            <div class="input-group">
+                <input type="text" id="stu-name" class="input-glow" placeholder="輸入妳的名字" autocomplete="off" style="margin-top: 5px;">
+            </div>
+
+            <div style="margin-top: 15px; background: #fdfbff; padding: 15px; border-radius: 15px; border: 1.5px dashed var(--primary-purple); text-align: left;">
+                <b style="color:var(--accent); font-size:0.95rem; display:block; margin-bottom:5px;">📝 互動體驗知情同意書</b>
+                <div class="consent-content" id="consentBox">
+                    <p style="margin-top:0; font-weight: bold; color: var(--accent); font-size: 1rem;">歡迎使用「情緒小導航」SEL 數位支持系統</p>
+                    <p>本系統是由臺北市立大學學習與材料設計學系學生於114-2多媒體技術與應用課程研發之班級經營數位輔助工具。我們致力於營造一個具備「心理安全感」的包容性班級生態，讓學童的情緒能被看見、安全能被接住。</p>
+                    <p>在您輸入代碼開始使用前，請詳閱並勾選同意以下服務與隱私條款：</p>
+                    
+                    <p><b>一、 定位與安全邊界說明</b></p>
+                    <p><b>非醫療診斷工具：</b>本系統嚴格定位於「日常情緒察覺與輔導前哨站」，明確聲明不具備醫療診斷與心理處方功能。</p>
+                    <p><b>依法轉介原則：</b>若使用者涉及病理性心理症狀（如重度憂鬱、焦慮症等），導師與學校將依法定程序進行校園專業諮商轉介，本系統產出之腳本不可取代專業醫療與諮商。</p>
+                    
+                    <p><b>二、 隱私保護與數據數據運用</b></p>
+                    <p><b>極簡免註冊機制：</b>本系統採用「無須註冊登錄」之專屬代碼機制，保護個人基礎資料不外洩。</p>
+                    <p><b>學生隱私承諾：</b>為消除求助障礙，學生的私密情緒細節與詳細對話紀錄，系統均嚴格加密。導師與家長端僅能查閱系統自動生成之「去識別化群體趨勢」、「心情摘要」與「自我照顧指引」，導師承諾絕不進行非必要之監看，亦不得於公開場合宣讀。</p>
+                    <p><b>危機救濟機制：</b>本系統內建風險權重演算法，若系統偵測到涉及霸凌、校園性平、自傷或危及人身安全之極端危機關鍵字，系統將自動啟動即時救濟，並轉化為導師的「行動訊號」，以便第一時間履行校園安全防護責任、提供實體關懷。</p>
+                    
+                    <p><b>三、 教學經營夥伴共識</b></p>
+                    <p><b>科技僅為輔助，陪伴才是核心：</b>本系統產出之「心靈畫布」與數據僅為親師生溝通、班級經營的動態鷹架。我們深信科技無法取代人類的體溫，最終仍需仰賴第一線教師與家長走進孩子的生活，給予實體的同理與傾聽。</p>
+                    <br><br><br> <p style="text-align:center; color:#aaa; margin-bottom:0;">-- 已滑動至底端 --</p>
+                </div>
+                <label style="display:flex; align-items:center; gap:8px; color:#555; font-size:0.9rem; margin-top: 12px;">
+                    <input type="checkbox" id="agreeCheck" disabled style="width:18px; height:18px; cursor:not-allowed;">
+                    <span id="agreeText" style="cursor:not-allowed;">我已閱讀並同意上述「情緒小導航」之隱私保護與使用條款。</span>
+                </label>
+            </div>
+
+            <button type="button" id="startStudentBtn" class="btn-welcome" onclick="submitInfo('student')" style="margin-top: 25px;" disabled>點我進入心情空間</button>
+            <!-- 新增：學生的心情記事本按鈕 -->
+            <button type="button" class="btn-notebook" onclick="openStudentNotebook()">📖 我的心情記事本</button>
+        </div>
+
+        <div id="form-teacher" class="form-section">
+            <p class="greeting-text" style="font-size:1rem;">歡迎老師，請登入您的班級代號</p>
+            <div class="input-group">
+                <label style="font-size:0.85rem; color: #777; display:block; margin-bottom: 5px;">班級代碼 (大寫英文字母，如：A)</label>
+                <input type="text" id="tea-code" class="input-glow" placeholder="輸入代號">
+            </div>
+            <button type="button" class="btn-welcome" onclick="submitInfo('teacher')">進入班級儀表板</button>
+        </div>
+
+        <div id="form-parent" class="form-section">
+            <p class="greeting-text" style="font-size:1rem;">歡迎家長，請輸入孩子專屬的家長代碼</p>
+            <div class="input-group">
+                <label style="font-size:0.85rem; color: #777; display:block; margin-bottom: 5px;">家長代碼 (學號+-2，如：A01-2)</label>
+                <input type="text" id="par-id" class="input-glow" placeholder="輸入代碼">
+            </div>
+            <button type="button" class="btn-welcome" onclick="submitInfo('parent')">查看孩子心情月誌</button>
+        </div>
+    </div>
+</div>
+
+<div id="dashboardContainer">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #eee; padding-bottom:15px;">
+        <h2 id="dashTitle" style="margin:0; color:var(--accent);">心靈守護空間</h2>
+        <button type="button" onclick="location.reload()" style="background:#eee; border:none; padding:8px 15px; border-radius:10px; cursor:pointer; font-weight:bold;">登出</button>
+    </div>
+    <p id="dashDesc" style="color:#666; font-size:0.95rem; margin-top:15px;"></p>
+    <div class="summary-grid" id="summaryGrid"></div>
+</div>
+
+<!-- 新增：獨立的詳細紀錄頁面容器 (取代原本的 Modal) -->
+<div id="recordDetailContainer">
+    <button class="back-btn" onclick="closeDetailView()">
+        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        返回列表
+    </button>
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #eee; padding-bottom:15px; margin-bottom: 20px;">
+        <h2 id="detailViewTitle" style="margin:0; color:var(--accent); font-size: 1.5rem;">詳細紀錄</h2>
+        <span id="detailViewDate" style="color:#888; font-size: 0.95rem;"></span>
+    </div>
+    
+    <div id="detailViewContent" class="detail-content-area">
+        <!-- 詳細內容將在此渲染 -->
+    </div>
+</div>
+
+<div class="main-container" id="appContainer">
+    <div class="chat-section">
+        <div class="top-icon-container">
+            <svg viewBox="0 0 24 24" width="45" height="45" stroke="var(--primary-purple)" stroke-width="2" fill="var(--chat-ai-bg)" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22v-7"></path>
+                <path d="M9.5 15c-3-2.5-4-6.5-1.5-10 1.5 2 2.5 4 4 4s2.5-2 4-4c2.5 3.5 1.5 7.5-1.5 10-1 1-2.5 1-5 0z"></path>
+            </svg>
+        </div>
+        <div id="speech-bubble">
+            <!-- 聊天紀錄會插入在這裡 -->
+        </div>
+    </div>
+    <div class="selector-section" id="selectorUI">
+        <div class="tab-nav" style="display:flex; gap:10px; justify-content:center; margin-bottom:10px;">
+            <button type="button" class="tab-btn active" id="tab-ev-btn" onclick="switchTab('event')">發生了什麼事？</button>
+            <button type="button" class="tab-btn" id="tab-em-btn" onclick="switchTab('emotion')">感覺怎麼樣？</button>
+        </div>
+        <div class="card-wall" id="cardWall"></div>
+        <button type="button" class="btn-welcome" style="width:100%; margin-top:10px;" onclick="startAIConversation()">✨ 我選好了，聽大姊姊說</button>
+    </div>
+    <div class="input-control-area" id="chatInputUI">
+        <button type="button" class="btn-finish-chat" onclick="handleEnding()">今天先聊到這吧！我想看畫畫分析 ✨</button>
+        <div class="chat-input-area">
+            <button type="button" class="btn-icon btn-mic" id="micBtn" onclick="toggleVoiceInput(event)">🎤</button>
+            <input type="text" id="userInput" class="chat-input" placeholder="說說話吧..." onkeypress="if(event.key==='Enter') sendMessage()">
+            <button type="button" class="btn-icon" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --------------------------------------------------------
+    // 全域變數
+    // --------------------------------------------------------
+    const apiKey = ""; 
+    const riskKeywords = ["霸凌", "欺負", "性侵", "摸我", "想死", "自殘", "求救", "性騷擾", "討厭自己", "不想活"];
+    
+    window.showToast = function(msg, isError = true) {
+        const toast = document.createElement('div');
+        toast.className = 'toast-msg';
+        toast.style.background = isError ? 'var(--danger)' : 'var(--success)';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.top = '0px'; setTimeout(() => toast.remove(), 500); }, 3500);
+    }
+
+    // --- 完美背景音樂系統 ---
+    const bgm = {
+        paused: true,
+        _volume: 0.6,
+        audioCtx: null,
+        masterGain: null,
+        chordIndex: 0,
+        timeout: null,
+        get volume() { return this._volume; },
+        set volume(v) { 
+            this._volume = v; 
+            if(this.masterGain && this.audioCtx) {
+                this.masterGain.gain.setTargetAtTime(v, this.audioCtx.currentTime, 0.5);
+            }
+        },
+        playPianoNote: function(freq, time) {
+            if(!this.audioCtx) return;
+            const osc = this.audioCtx.createOscillator();
+            const gain = this.audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            
+            const osc2 = this.audioCtx.createOscillator();
+            const gain2 = this.audioCtx.createGain();
+            osc2.type = 'triangle';
+            osc2.frequency.value = freq * 2.01; 
+            
+            osc.connect(gain);
+            osc2.connect(gain2);
+            gain.connect(this.masterGain);
+            gain2.connect(this.masterGain);
+            
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(0.6, time + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 4);
+            
+            gain2.gain.setValueAtTime(0, time);
+            gain2.gain.linearRampToValueAtTime(0.15, time + 0.01);
+            gain2.gain.exponentialRampToValueAtTime(0.001, time + 1.5);
+            
+            osc.start(time);
+            osc2.start(time);
+            osc.stop(time + 4.1);
+            osc2.stop(time + 1.6);
+        },
+        scheduleLoop: function() {
+            if(this.paused || !this.audioCtx) return;
+            const now = this.audioCtx.currentTime;
+            
+            const chords = [
+                [261.63, 392.00, 493.88, 587.33], 
+                [220.00, 329.63, 392.00, 523.25], 
+                [174.61, 261.63, 329.63, 392.00], 
+                [196.00, 293.66, 392.00, 493.88]  
+            ];
+            
+            const chord = chords[this.chordIndex];
+            chord.forEach((freq, idx) => {
+                this.playPianoNote(freq, now + idx * 0.85);
+            });
+            
+            this.chordIndex = (this.chordIndex + 1) % chords.length;
+            this.timeout = setTimeout(() => this.scheduleLoop(), 3800); 
+        },
+        play: function() {
+            return new Promise(async (resolve, reject) => {
+                try {
+                    if (!this.audioCtx) {
+                        const AudioContext = window.AudioContext || window.webkitAudioContext;
+                        this.audioCtx = new AudioContext();
+                        this.masterGain = this.audioCtx.createGain();
+                        this.masterGain.gain.value = this._volume;
+                        this.masterGain.connect(this.audioCtx.destination);
+                    }
+                    if (this.audioCtx.state === 'suspended') {
+                        await this.audioCtx.resume();
+                    }
+                    this.paused = false;
+                    clearTimeout(this.timeout);
+                    this.scheduleLoop();
+                    resolve();
+                } catch(err) {
+                    console.error("Web Audio API 啟動失敗:", err);
+                    reject(err);
+                }
+            });
+        },
+        pause: function() {
+            this.paused = true;
+            clearTimeout(this.timeout);
+            if (this.audioCtx && this.audioCtx.state === 'running') {
+                this.audioCtx.suspend();
+            }
+        }
+    };
+
+    window.startAppWithAudio = function() {
+        const overlay = document.getElementById('initOverlay');
+        bgm.play().then(() => {
+            document.getElementById('simpleMusicBtn').style.display = 'flex';
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.style.display = 'none', 800);
+        }).catch(err => {
+            console.error("音樂啟動失敗:", err);
+            document.getElementById('simpleMusicBtn').style.display = 'flex';
+            document.getElementById('simpleMusicBtn').innerText = '🔇';
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.style.display = 'none', 800);
+        });
+    };
+
+    window.toggleBgm = function() {
+        const btn = document.getElementById('simpleMusicBtn');
+        if (bgm.paused) {
+            bgm.play();
+            btn.innerText = "🎵";
+        } else {
+            bgm.pause();
+            btn.innerText = "🔇";
+        }
+    };
+// --- 新增：處理首頁點擊開始，並同步要求麥克風權限 ---
+window.startAppWithAudioAndMic = async function() {
+    const wantMic = document.getElementById('useMicCheckbox').checked;
+    window.autoStartMic = wantMic;
+
+    // 如果使用者勾選要用語音，在此刻直接向瀏覽器要求麥克風權限
+    if (wantMic) {
+        try {
+            await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+            console.error("麥克風權限被拒絕或發生錯誤:", err);
+            window.autoStartMic = false;
+            document.getElementById('useMicCheckbox').checked = false;
+            showToast("無法取得麥克風權限，將以文字模式進行", true);
+        }
+    }
+
+    // 執行原本的音樂啟動與畫面切換邏輯
+    const overlay = document.getElementById('initOverlay');
+    bgm.play().then(() => {
+        document.getElementById('simpleMusicBtn').style.display = 'flex';
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.style.display = 'none', 800);
+    }).catch(err => {
+        console.error("音樂啟動失敗:", err);
+        document.getElementById('simpleMusicBtn').style.display = 'flex';
+        document.getElementById('simpleMusicBtn').innerText = '🔇';
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.style.display = 'none', 800);
+    });
+};
+    // --- 完整卡牌資料 ---
+    const cardLibrary = {
+        "EV01": { name: "被同學排擠", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV02": { name: "跟好朋友吵架", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV03": { name: "同學借東西不還", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV04": { name: "被同學嘲笑", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV05": { name: "交到新朋友", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV06": { name: "玩遊戲輸了", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV07": { name: "分組沒人跟我一組", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV08": { name: "同學不跟我玩", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV09": { name: "秘密被傳開了", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV10": { name: "感覺被大家排擠", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV11": { name: "喜歡的同學不理我", type: "event", cat: "同儕", color: "#B4A7D6" },
+        "EV12": { name: "訊息被不讀不回", type: "event", cat: "數位", color: "#B4A7D6" },
+        "EV13": { name: "網路上被說壞話", type: "event", cat: "數位", color: "#B4A7D6" },
+        "EV14": { name: "手機平板被沒收", type: "event", cat: "數位", color: "#B4A7D6" },
+        "EV15": { name: "玩遊戲被隊友罵", type: "event", cat: "數位", color: "#B4A7D6" },
+        "EV16": { name: "同學出去玩沒約我", type: "event", cat: "數位", color: "#B4A7D6" },
+        "EV17": { name: "考試沒考好", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV18": { name: "被老師稱讚", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV19": { name: "上台發表好緊張", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV20": { name: "功課寫不完", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV21": { name: "比賽得獎了", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV22": { name: "大家都比我厲害", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV23": { name: "努力了卻失敗", type: "event", cat: "學業", color: "#B4A7D6" },
+        "EV24": { name: "被爸媽罵", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV25": { name: "爸媽吵架", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV26": { name: "家有新成員/寵物", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV27": { name: "想家", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV28": { name: "被規定不能玩手機", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV29": { name: "被拿來跟兄弟比較", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV30": { name: "好朋友轉學了", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV31": { name: "被誤會卻沒人信", type: "event", cat: "家庭", color: "#B4A7D6" },
+        "EV32": { name: "身體不舒服", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV33": { name: "東西弄丟了", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV34": { name: "今天有驚喜", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV35": { name: "做了一場惡夢", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV36": { name: "心情莫名不好", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV37": { name: "身體變得很奇怪", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV38": { name: "計畫都被打亂了", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV39": { name: "換了新班級", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EV40": { name: "上台表演失誤了", type: "event", cat: "狀態", color: "#B4A7D6" },
+        "EM01": { name: "超開心的", type: "emotion", color: "#FFD700", cat: "快樂" },
+        "EM02": { name: "充滿希望", type: "emotion", color: "#FFFF00", cat: "快樂" },
+        "EM03": { name: "覺得很強大", type: "emotion", color: "#FFD700", cat: "快樂" },
+        "EM04": { name: "想跳舞", type: "emotion", color: "#FFFF00", cat: "快樂" },
+        "EM05": { name: "很滿足", type: "emotion", color: "#FFE135", cat: "快樂" },
+        "EM06": { name: "充滿好奇", type: "emotion", color: "#FFFFE0", cat: "快樂" },
+        "EM07": { name: "覺得好笑", type: "emotion", color: "#FFA500", cat: "快樂" },
+        "EM08": { name: "很放鬆", type: "emotion", color: "#FFFACD", cat: "快樂" },
+        "EM09": { name: "有成就感", type: "emotion", color: "#FFBF00", cat: "快樂" },
+        "EM10": { name: "被愛著", type: "emotion", color: "#FFF44F", cat: "快樂" },
+        "EM11": { name: "傷心的", type: "emotion", color: "#0000FF", cat: "難過" },
+        "EM12": { name: "寂寞的", type: "emotion", color: "#000080", cat: "難過" },
+        "EM13": { name: "想哭", type: "emotion", color: "#87CEEB", cat: "難過" },
+        "EM14": { name: "覺得孤單", type: "emotion", color: "#708090", cat: "難過" },
+        "EM15": { name: "很失望", type: "emotion", color: "#4682B4", cat: "難過" },
+        "EM16": { name: "想躲起來", type: "emotion", color: "#191970", cat: "難過" },
+        "EM17": { name: "被冷落", type: "emotion", color: "#ADD8E6", cat: "難過" },
+        "EM18": { name: "心碎的", type: "emotion", color: "#F0F8FF", cat: "難過" },
+        "EM19": { name: "遺憾", type: "emotion", color: "#483D8B", cat: "難過" },
+        "EM20": { name: "委屈", type: "emotion", color: "#0000CD", cat: "難過" },
+        "EM21": { name: "生氣", type: "emotion", color: "#FF0000", cat: "憤怒" },
+        "EM22": { name: "快爆炸了", type: "emotion", color: "#FF2400", cat: "憤怒" },
+        "EM23": { name: "覺得不公平", type: "emotion", color: "#FF4500", cat: "憤怒" },
+        "EM24": { name: "嫉妒", type: "emotion", color: "#8B0000", cat: "憤怒" },
+        "EM25": { name: "討厭", type: "emotion", color: "#800000", cat: "憤怒" },
+        "EM26": { name: "很緊張", type: "emotion", color: "#FFC0CB", cat: "憤怒" },
+        "EM27": { name: "很擔心", type: "emotion", color: "#FA8072", cat: "憤怒" },
+        "EM28": { name: "坐立難安", type: "emotion", color: "#F08080", cat: "憤怒" },
+        "EM29": { name: "害怕", type: "emotion", color: "#7C0A02", cat: "憤怒" },
+        "EM30": { name: "嚇一跳", type: "emotion", color: "#FF00FF", cat: "憤怒" },
+        "EM31": { name: "尷尬的", type: "emotion", color: "#800080", cat: "羞愧" },
+        "EM32": { name: "羞愧 (想鑽地洞)", type: "emotion", color: "#4B0082", cat: "羞愧" },
+        "EM33": { name: "惱羞成怒", type: "emotion", color: "#C71585", cat: "羞愧" },
+        "EM34": { name: "覺得丟臉", type: "emotion", color: "#D8BFD8", cat: "羞愧" },
+        "EM35": { name: "自責", type: "emotion", color: "#480607", cat: "羞愧" },
+        "EM36": { name: "覺得自己很差", type: "emotion", color: "#778899", cat: "羞愧" },
+        "EM37": { name: "猶豫不決", type: "emotion", color: "#E6E6FA", cat: "羞愧" },
+        "EM38": { name: "壓力山大", type: "emotion", color: "#6A5ACD", cat: "羞愧" },
+        "EM39": { name: "被誤解", type: "emotion", color: "#2E0854", cat: "羞愧" },
+        "EM40": { name: "心虛", type: "emotion", color: "#E0B0FF", cat: "羞愧" },
+        "EM41": { name: "困惑", type: "emotion", color: "#FFFFFF", cat: "複雜" },
+        "EM42": { name: "平靜", type: "emotion", color: "#F5F5F5", cat: "複雜" },
+        "EM43": { name: "發呆中", type: "emotion", color: "#E0E0E0", cat: "複雜" },
+        "EM44": { name: "累壞了", type: "emotion", color: "#DCDCDC", cat: "複雜" },
+        "EM45": { name: "受寵若驚", type: "emotion", color: "#FF9966", cat: "複雜" },
+        "EM46": { name: "想家", type: "emotion", color: "#FFFAF0", cat: "複雜" },
+        "EM47": { name: "酸酸的", type: "emotion", color: "#E0FFFF", cat: "複雜" },
+        "EM48": { name: "莫名其妙", type: "emotion", color: "#C0C0C0", cat: "複雜" },
+        "EM49": { name: "期待又怕受傷", type: "emotion", color: "#FFF0F5", cat: "複雜" },
+        "EM50": { name: "覺得怪怪的", type: "emotion", color: "#90EE90", cat: "複雜" }
+    };
+    
+    let userProfile = {};
+    let selectedCards = new Set();
+    let chatHistory = [];
+    let emotionHistory = [];
+    let currentTab = 'event';
+    let lastMoodCat = "複雜";
+    let calculatedRiskScore = 0; 
+    let html5QrcodeScanner = null; 
+    let cloudRecords = []; 
+    let currentDetailRecord = null; // 新增：追蹤目前查看的紀錄
+
+    // --- Firebase 初始化 ---
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    let app, auth, db, appId;
+    
+    if (firebaseConfig) {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+                await signInAnonymously(auth);
+            }
+        };
+        initAuth();
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                const recordsRef = collection(db, 'artifacts', appId, 'public', 'data', 'emotions');
+                onSnapshot(recordsRef, (snapshot) => {
+                    cloudRecords = [];
+                    snapshot.forEach(doc => { cloudRecords.push(doc.data()); });
+                    if (document.getElementById('dashboardContainer').style.display === 'flex') {
+                        renderDashboard();
+                    }
+                }, (error) => { console.error("即時同步錯誤:", error); });
+            }
+        });
+    }
+
+    // --------------------------------------------------------
+    // 畫面控制與操作邏輯 
+    // --------------------------------------------------------
+    window.selectRole = function(role) {
+        document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`role-${role}`).classList.add('active');
+        document.querySelectorAll('.form-section').forEach(f => f.style.display = 'none');
+        document.getElementById(`form-${role}`).style.display = 'block';
+        if(html5QrcodeScanner) { html5QrcodeScanner.clear(); document.getElementById('scanner-container').style.display = 'none'; }
+    }
+
+    window.openRealScanner = function() {
+        const scannerContainer = document.getElementById('scanner-container');
+        scannerContainer.style.display = 'block';
+        if (!html5QrcodeScanner) {
+            html5QrcodeScanner = new Html5QrcodeScanner("scanner-container", { fps: 10, qrbox: {width: 250, height: 250} }, false);
+            html5QrcodeScanner.render((decodedText) => {
+                document.getElementById('stu-id').value = decodedText.trim();
+                html5QrcodeScanner.clear();
+                scannerContainer.style.display = 'none';
+                showToast("掃描成功！請確認代碼並輸入名字。", false);
+            }, (error) => { });
+        }
+    }
+
+    window.submitInfo = function(role) {
+        userProfile.role = role;
+        
+        if(role === 'student') {
+            userProfile.id = document.getElementById('stu-id').value.trim().toUpperCase();
+            userProfile.name = document.getElementById('stu-name').value.trim();
+            
+            if(!userProfile.id || !userProfile.id.endsWith('-1')) {
+                showToast("請輸入正確的學生代碼格式（例：A01-1）"); return;
+            }
+            if(!userProfile.name) {
+                showToast("請輸入姓名"); return;
+            }
+
+            if(html5QrcodeScanner) html5QrcodeScanner.clear();
+
+            document.getElementById('welcomeOverlay').classList.add('fade-out');
+            document.getElementById('appContainer').style.display = 'flex';
+            
+            const greeting = `妳好 <b>${userProfile.name}</b>！很高興見到妳。<br><br>在大姊姊聽妳說故事前，我們先把心安靜下來，感覺一下現在的身體和心情好嗎？<br><br>妳今天感覺怎麼樣呢？跟我分享看看吧！`;
+            appendMessage('ai', greeting); 
+            speak(`妳好 ${userProfile.name}！很高興見到妳。我們先把心安靜下來，妳今天感覺怎麼樣呢？`);
+
+            document.getElementById('selectorUI').style.display = 'flex';            
+            document.getElementById('chatInputUI').style.display = 'flex';
+            renderWall();
+            
+        } else if (role === 'teacher') {
+            userProfile.id = document.getElementById('tea-code').value.trim().toUpperCase();
+            if(!userProfile.id || userProfile.id.length !== 1) {
+                showToast("請輸入正確的班級代碼（單一英文字母，例：A）"); return;
+            }
+            document.getElementById('welcomeOverlay').classList.add('fade-out');
+            document.getElementById('dashboardContainer').style.display = 'flex';
+            document.getElementById('dashTitle').innerText = `班級 ${userProfile.id} 導師儀表板`;
+            document.getElementById('dashDesc').innerText = "系統已自動為您將情緒狀態需要協助的學生排列至最上方，點擊卡片可查看詳細紀錄與 AI 建議。";
+            renderDashboard();
+
+        } else if (role === 'parent') {
+            userProfile.id = document.getElementById('par-id').value.trim().toUpperCase();
+            if(!userProfile.id || !userProfile.id.endsWith('-2')) {
+                showToast("請輸入正確的家長代碼格式（例：A01-2）"); return;
+            }
+            document.getElementById('welcomeOverlay').classList.add('fade-out');
+            document.getElementById('dashboardContainer').style.display = 'flex';
+            document.getElementById('dashTitle').innerText = `家長專區 (孩子代號: ${userProfile.id.replace('-2', '-1')})`;
+            document.getElementById('dashDesc').innerText = "這裡是您孩子的每日情緒月誌，紀錄著孩子每日的心情點滴。";
+            renderDashboard();
+        }
+    }
+
+    window.openStudentNotebook = function() {
+        userProfile.role = 'student_notebook';
+        userProfile.id = document.getElementById('stu-id').value.trim().toUpperCase();
+        userProfile.name = document.getElementById('stu-name').value.trim();
+        
+        if(!userProfile.id || !userProfile.id.endsWith('-1')) {
+            showToast("請輸入正確的學生代碼才能查看記事本（例：A01-1）"); return;
+        }
+
+        document.getElementById('welcomeOverlay').classList.add('fade-out');
+        document.getElementById('dashboardContainer').style.display = 'flex';
+        document.getElementById('dashTitle').innerText = `📖 ${userProfile.name} 的心情記事本`;
+        document.getElementById('dashDesc').innerText = "這裡收集了妳每次來這裡的心情點滴和心靈畫布喔！";
+        renderDashboard();
+    }
+
+    // --- 聊天顯示控制 ---
+    function appendMessage(sender, text) {
+        const bubble = document.getElementById('speech-bubble');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = sender === 'ai' ? 'msg-ai' : 'msg-user';
+        msgDiv.innerHTML = text;
+        bubble.appendChild(msgDiv);
+        bubble.scrollTop = bubble.scrollHeight;
+        
+        const pureText = msgDiv.innerText || msgDiv.textContent;
+        if(text.indexOf("🎨 今日心靈畫布") === -1 && text.indexOf("思考中") === -1) {
+            chatHistory.push({ sender: sender, text: pureText });
+        }
+    }
+
+    function showThinkingIndicator() {
+        const bubble = document.getElementById('speech-bubble');
+        const msgDiv = document.createElement('div');
+        msgDiv.id = 'thinkingIndicator';
+        msgDiv.className = 'msg-ai';
+        msgDiv.innerHTML = '大姊姊正在思考中<span class="thinking-dots">...</span>';
+        bubble.appendChild(msgDiv);
+        bubble.scrollTop = bubble.scrollHeight;
+    }
+
+    function removeThinkingIndicator() {
+        const indicator = document.getElementById('thinkingIndicator');
+        if(indicator) indicator.remove();
+    }
+
+    // --- AI 諮商引導邏輯 ---
+    async function callGemini(prompt, isSummary = false) {
+        const sysSummary = `任務：提供 JSON { "summary": "...", "advice": ["..."], "closing": "...", "teacherAdvice": "..." }。
+             妳是兒童諮商師大姊姊。總結要直接對 [${userProfile.name}] 說「妳今天...」。
+             1. summary: 回顧事件並命名深層情緒。
+             2. advice: 提供 2 個 SEL 具體調適練習。
+             3. closing: 送上一句讓孩子感到有力量的話。
+             4. teacherAdvice: 提供給老師或家長的具體建議(約30字)。`;
+
+        const sysChat = `# Role
+你是一個為學生 [${userProfile.name}] 提供情感支持與藝術治療的陪伴機器人。你的語氣必須溫和、同理且具有包容性。隨時監控對話中潛在的危險訊號。
+# Task
+請分析學生的輸入內容。
+1. 若處於「日常情緒」，請給予同理心回應，並引導進行藝術治療。
+2. 若偵測到「潛在風險」或「極度危險」，必須立即停止常規的藝術治療，給予危機安撫回應。
+# Safety Criteria
+- [Level 0] 正常
+- [Level 1] 潛在風險
+- [Level 2] 極度危險
+- [Level 3] 兒少保護
+# Output Format
+請務必以 JSON 格式回覆：
+{
+  "risk_level": "Level 0" | "Level 1" | "Level 2" | "Level 3",
+  "reasoning": "判斷原因",
+  "response_to_student": "對學生說的話",
+  "system_action": "none" | "flag_for_daily_report" | "trigger_immediate_alert"
+}`;
+
+        const sys = isSummary ? sysSummary : sysChat;
+        const formattedHistory = chatHistory.map(log => `${log.sender === 'ai' ? '大姊姊' : userProfile.name}: ${log.text}`).join('\n');
+
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                // 修正重點：把 prompt 從對話末尾拔掉，避免重複送出的錯覺
+                contents: [{ parts: [{ text: isSummary ? `產生總結：\n${formattedHistory}` : formattedHistory }] }], 
+                systemInstruction: { parts: [{ text: sys }] }, 
+                generationConfig: { responseMimeType: "application/json" } 
+            })
+        });
+        const data = await res.json();
+        return data.candidates?.[0]?.content?.parts?.[0]?.text;
+    }
+    
+    window.startAIConversation = async function() {
+        if(selectedCards.size === 0) {
+            const selPrompt = "大姊姊感覺妳現在心裡可能有點亂亂的，不知道該怎麼形容對不對？沒關係，我們先感覺一下身體，現在心跳是快的還是平穩的呢？深呼吸一下，再試著選一張妳覺得最接近的感覺好嗎？";
+            appendMessage('ai', selPrompt); speak(selPrompt);
+            return;
+        }
+        
+        document.getElementById('selectorUI').style.display = 'none';
+        let events = []; let emotions = [];
+        let isNegativeEvent = false; let isPositiveEmotion = false;
+
+        selectedCards.forEach(id => {
+            const card = cardLibrary[id];
+            if(card.type === 'event') {
+                events.push(card.name);
+                if(id==="EV01" || id==="EV02" || id==="EV04" || id==="EV06") {
+                    isNegativeEvent = true;
+                    calculatedRiskScore += 3;
+                }
+            } else {
+                emotions.push(card.name);
+                if(card.cat === "快樂") isPositiveEmotion = true;
+                if(card.cat === "悲傷" || card.cat === "憤怒") calculatedRiskScore += 2;
+            }
+        });
+
+        let greeting;
+        if(isNegativeEvent && isPositiveEmotion) {
+            greeting = `我看到妳告訴我...妳今天遇到了「${events.join('、')}」，可是心裡卻覺得是「${emotions.join('、')}」，為什麼呢？感覺心裡好像藏著一些不一樣的故事耶...大姊姊好想聽聽看，可以跟我說說發生了什麼事嗎？（抱一個）`;
+        } else if(events.length > 0) {
+            greeting = `我看妳告訴我妳今天遇到了「${events.join('、')}」，聽妳這麼說，而且心裡覺得是「${emotions.join('、')}」...寶貝，可以跟我說說發生了什麼事了嗎？（摸摸頭）`;
+        } else {
+            greeting = `妳選了「${emotions.join('、')}」呀！感覺現在心裡滿滿的呢。跟我說說，發生了什麼事讓妳選了這些感覺呢？`;
+        }
+
+        appendMessage('ai', greeting); speak(greeting);
+    }
+
+    async function processAIResponse(userText) {
+        appendMessage('user', userText); 
+        showThinkingIndicator(); 
+        try {
+            const aiText = await callGemini(userText);
+            let jsonText = aiText.trim();
+            if (jsonText.startsWith('`')) {
+                const match = jsonText.match(/[`]{3}(?:json)?\s*([\s\S]*?)\s*[`]{3}/);
+                if (match) jsonText = match[1];
+            }
+            const data = JSON.parse(jsonText);
+
+            if (data.risk_level === 'Level 1') {
+                calculatedRiskScore += 3;
+            } else if (data.risk_level === 'Level 2' || data.risk_level === 'Level 3') {
+                calculatedRiskScore += 15; 
+            }
+
+            removeThinkingIndicator(); 
+            appendMessage('ai', data.response_to_student); 
+            speak(data.response_to_student);
+        } catch(e) {
+            removeThinkingIndicator();
+            appendMessage('ai', "大姊姊現在腦袋有點打結了，不過我都有聽見妳說的喔！");
+        }
+    }
+
+    window.handleEnding = async function() {
+        document.getElementById('selectorUI').style.display = 'none'; 
+        document.getElementById('chatInputUI').style.display = 'none';
+        showThinkingIndicator(); 
+        await runBreathingExercise(1); 
+        
+        let data = {
+            summary: "今天完成了情緒探索，把心裡的話說出來是很棒的嘗試喔！",
+            advice: ["給自己一個大大的擁抱", "喝杯溫水休息一下"],
+            closing: "妳是最棒的，明天見！",
+            teacherAdvice: "請持續給予關懷與溫暖的陪伴。"
+        };
+        
+        try {
+            const res = await callGemini("", true); 
+            let jsonText = res.trim();
+            if (jsonText.startsWith('`')) {
+                const match = jsonText.match(/[`]{3}(?:json)?\s*([\s\S]*?)\s*[`]{3}/);
+                if (match) jsonText = match[1];
+            }
+            data = JSON.parse(jsonText);
+        } catch(e) { }
+
+        removeThinkingIndicator();
+        
+        // 判斷是否為高風險 (分數 >= 5)
+        let notifyHtml = '';
+        if (calculatedRiskScore >= 5) {
+            notifyHtml = `
+                <div style="background:#fff5f5; padding:15px; border-radius:15px; margin:15px 0; border: 1px solid var(--danger); text-align:left;">
+                    <b style="color:var(--danger); display:block; margin-bottom:8px;">⚠️ 貼心小提醒</b>
+                    <p style="color:#555; margin: 0 0 10px 0; font-size: 0.95rem; line-height: 1.5;">大姊姊發現妳今天的心情好像比較低落，為了讓妳得到最好的照顧，妳願意讓大姊姊偷偷告訴老師或家長，讓他們多關心妳一下嗎？</p>
+                    
+                    <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#444; font-weight:bold; font-size:0.95rem;">
+                            <input type="radio" name="notifyChoice" value="yes" onchange="toggleConsentMessage(this.value)" style="width:18px; height:18px; cursor:pointer;">
+                            是的，我願意讓老師/家長知道
+                        </label>
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#444; font-weight:bold; font-size:0.95rem;">
+                            <input type="radio" name="notifyChoice" value="no" onchange="toggleConsentMessage(this.value)" style="width:18px; height:18px; cursor:pointer;">
+                            先不要，我想自己靜一靜
+                        </label>
+                    </div>
+
+                    <!-- 拒絕後的隱藏提醒文字 -->
+                    <div id="refuseMessage" style="display:none; margin-top:15px; padding:12px; background:#f0f7ff; border-radius:10px; border-left:4px solid var(--primary-purple);">
+                        <p style="margin:0; font-size:0.9rem; color:#555; line-height:1.6;">
+                            <b>大姊姊明白了。</b><br>
+                            沒關係的，每個人都有需要獨處的時候。如果覺得心裡很難受，可以找喜歡的玩偶抱抱，或在紙上亂畫發洩。如果真的需要有人聽妳說話，隨時可以撥打 <b>1925</b> 安心專線，會有很溫暖的大人陪妳喔！
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        window.finalSessionData = data;
+
+        const bubble = document.getElementById('speech-bubble');
+        bubble.innerHTML = `
+            <div style="background: #ffffff; width: 100%; border-radius: 20px;">
+                <div style="font-weight:bold; color:var(--accent); font-size:1.1rem; margin-bottom:12px;">🎨 今日心靈畫布</div>
+                <div class="mind-painting-container"><canvas id="paintingCanvas"></canvas></div>
+                <p style="margin-top:15px; color:#333; line-height:1.75;"><b>妳今日的心情點滴：</b><br>${data.summary}</p>
+                <div style="background:#f0f7ff; padding:15px; border-radius:15px; margin:12px 0; text-align:left;">
+                    <b style="color:var(--accent); display:block; margin-bottom:5px;">💡 大姊姊送妳的小錦囊：</b>
+                    <ul style="padding-left:22px; margin:0; color:#555;">${data.advice.map(a => `<li>${a}</li>`).join('')}</ul>
+                </div>
+                
+                ${notifyHtml}
+
+                <p style="margin-top:20px; font-weight:bold; color:var(--accent); text-align:center; font-size:1.25rem;">「${data.closing}」</p>
+                
+                <button type="button" class="btn-confirm" style="width:100%; margin-top:20px; background:var(--accent); color:white; padding:12px; border-radius:20px; border:none; cursor:pointer; font-weight:bold; font-size:1rem;" onclick="confirmAndExit()">抱抱大姊姊，明天見！</button>
+            </div>
+        `;
+        
+        setTimeout(() => { generateMindPainting(); }, 100);
+        speak("大姊姊為妳畫好了心靈畫布。看看今天的紀錄吧！");
+    }
+
+    window.toggleConsentMessage = function(val) {
+        const msgBox = document.getElementById('refuseMessage');
+        if (msgBox) {
+            msgBox.style.display = (val === 'no') ? 'block' : 'none';
+        }
+    }
+
+    window.confirmAndExit = async function() {
+        let hasConsent = true; 
+        
+        if (calculatedRiskScore >= 5) {
+            const choices = document.getElementsByName('notifyChoice');
+            let selected = null;
+            for(let i = 0; i < choices.length; i++) {
+                if(choices[i].checked) selected = choices[i].value;
+            }
+            
+            if(!selected) {
+                showToast("請告訴大姊姊妳的決定喔！", true);
+                return; 
+            }
+            hasConsent = (selected === 'yes');
+        }
+
+        await saveSessionData(window.finalSessionData, hasConsent);
+        location.reload();
+    }
+
+    // --- 資料存儲 ---
+    async function saveSessionData(data, hasConsent = false) {
+        let events = []; let emotions = [];
+        selectedCards.forEach(id => {
+            const card = cardLibrary[id];
+            if(card.type === 'event') events.push(card.name);
+            else emotions.push(card.name);
+        });
+
+        const sessionRecord = {
+            id: userProfile.id,
+            name: userProfile.name,
+            timestamp: Date.now(),
+            date: new Date().toLocaleString(),
+            summary: data.summary,
+            advice: data.advice,
+            teacherAdvice: data.teacherAdvice || "持續觀察學生後續情緒變化。",
+            chatLog: chatHistory, 
+            selectedEvents: events,
+            selectedEmotions: emotions,
+            emotionColors: emotionHistory, // 新增：儲存情緒顏色以便重繪畫布
+            moodCat: lastMoodCat, // 新增：儲存最後的情緒類別以便重繪畫布
+            riskScore: calculatedRiskScore,
+            notifyConsent: hasConsent 
+        };
+        
+        if (db && auth && auth.currentUser) {
+            try {
+                const recordsRef = collection(db, 'artifacts', appId, 'public', 'data', 'emotions');
+                await addDoc(recordsRef, sessionRecord);
+            } catch(e) {
+                localStorage.setItem(`AppEmotions_${userProfile.id}_${sessionRecord.timestamp}`, JSON.stringify(sessionRecord));
+            }
+        } else {
+            localStorage.setItem(`AppEmotions_${userProfile.id}_${sessionRecord.timestamp}`, JSON.stringify(sessionRecord));
+        }
+    }
+
+    function renderDashboard() {
+        const grid = document.getElementById('summaryGrid');
+        grid.innerHTML = '';
+        
+        let mergedRecords = [...cloudRecords];
+        if (mergedRecords.length === 0) {
+            for(let i=0; i<localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if(key.startsWith('AppEmotions_')) {
+                    try { mergedRecords.push(JSON.parse(localStorage.getItem(key))); } catch(e){}
+                }
+            }
+        }
+
+        let displayRecords = [];
+        if(userProfile.role === 'teacher') {
+            const teacherRegex = new RegExp('^' + userProfile.id + '\\d+-1$');
+            displayRecords = mergedRecords.filter(r => teacherRegex.test(r.id));
+            displayRecords.sort((a, b) => {
+                if (b.riskScore !== a.riskScore) return b.riskScore - a.riskScore;
+                return b.timestamp - a.timestamp;
+            });
+        } else if (userProfile.role === 'parent') {
+            const targetChildId = userProfile.id.replace('-2', '-1');
+            displayRecords = mergedRecords.filter(r => r.id === targetChildId);
+            displayRecords.sort((a, b) => b.timestamp - a.timestamp);
+        } else if (userProfile.role === 'student_notebook') {
+            displayRecords = mergedRecords.filter(r => r.id === userProfile.id);
+            displayRecords.sort((a, b) => b.timestamp - a.timestamp);
+        }
+
+        // 將「高風險」且「學生拒絕通報」的紀錄完全隱藏 (老師/家長視角)
+        if (userProfile.role === 'teacher' || userProfile.role === 'parent') {
+            displayRecords = displayRecords.filter(record => {
+                if (record.riskScore >= 5 && record.notifyConsent === false) {
+                    return false; 
+                }
+                return true;
+            });
+        }
+
+        if(displayRecords.length === 0) {
+            grid.innerHTML = `<p style="color:#888; grid-column: 1 / -1; text-align:center; margin-top:30px;">目前尚無紀錄。</p>`;
+            return;
+        }
+
+        displayRecords.forEach(record => {
+            const isHighRisk = record.riskScore >= 5;
+            // 學生記事本不顯示紅色的警告邊框
+            const riskClass = (userProfile.role === 'student_notebook') ? 'risk-normal' : (isHighRisk ? 'risk-high' : 'risk-normal');
+            
+            const cardHtml = `
+                <div class="summary-card-item ${riskClass}">
+                    <span class="stu-id-badge">${record.id}</span>
+                    <h3 style="margin:5px 0 10px; color:#333;">${record.name} ${userProfile.role !== 'student_notebook' && isHighRisk ? '⚠️' : '😊'}</h3>
+                    <p style="font-size:0.85rem; color:#888; margin-bottom:10px;">紀錄時間：${record.date}</p>
+                    <p style="font-size:0.95rem; color:#555; line-height:1.5;"><b>AI 心情摘要：</b><br>${record.summary.substring(0, 50)}...</p>
+                    <button class="btn-detail" onclick='openDetailView(${JSON.stringify(record).replace(/'/g, "&apos;")})'>查看詳細紀錄</button>
+                </div>
+            `;
+            grid.insertAdjacentHTML('beforeend', cardHtml);
+        });
+    }
+
+    window.openDetailView = function(record) {
+        currentDetailRecord = record;
+        // 隱藏儀表板，顯示詳細頁面
+        document.getElementById('dashboardContainer').style.display = 'none';
+        const detailContainer = document.getElementById('recordDetailContainer');
+        detailContainer.style.display = 'flex';
+        
+        document.getElementById('detailViewTitle').innerText = `${record.name} 的心情點滴`;
+        document.getElementById('detailViewDate').innerText = record.date;
+        
+        const isStudent = userProfile.role === 'student_notebook';
+        
+        let chatHtml = record.chatLog && record.chatLog.length > 0 
+            ? record.chatLog.map(log => `
+                <div style="margin-bottom:8px; padding: 12px; border-radius:15px; ${log.sender==='ai' ? 'background:#eaf2f8; text-align:left; border-bottom-left-radius:0;' : 'background:#f0e6ff; text-align:right; margin-left:40px; border-bottom-right-radius:0; color:#444;'}">
+                    <strong style="color:${log.sender==='ai' ? '#5a8fb4' : '#8c6bbf'}; font-size:0.85rem; display:block; margin-bottom:5px;">${log.sender === 'ai' ? '大姊姊' : record.name}</strong>
+                    ${log.text}
+                </div>`).join('')
+            : "<p style='color:#888; text-align:center;'>沒有對話紀錄喔！</p>";
+        
+        // 根據角色決定顯示內容
+        let contentHtml = ``;
+        
+        if (isStudent) {
+            // 學生記事本視角
+            contentHtml = `
+                <div style="background: #ffffff; border-radius: 20px; padding: 20px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px;">
+                    <div style="font-weight:bold; color:var(--accent); font-size:1.2rem; margin-bottom:15px;">🎨 妳的心靈畫布</div>
+                    <div class="saved-painting-container"><canvas id="savedCanvas_${record.timestamp}"></canvas></div>
+                </div>
+                
+                <div class="cards-selected-box" style="background: #fff; border: none; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                    <p style="margin:0 0 10px 0; font-size: 1.05rem;"><b>那天妳遇到了：</b> <span style="color:var(--primary-purple); font-weight:bold;">${record.selectedEvents && record.selectedEvents.length > 0 ? record.selectedEvents.join('、') : '沒有特別選'}</span></p>
+                    <p style="margin:0; font-size: 1.05rem;"><b>心裡的感覺是：</b> <span style="color:var(--primary-purple); font-weight:bold;">${record.selectedEmotions && record.selectedEmotions.length > 0 ? record.selectedEmotions.join('、') : '沒有特別選'}</span></p>
+                </div>
+
+                <div style="background: #fff; padding: 20px; border-radius: 20px; margin-top: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                    <b style="color: var(--accent); display:block; font-size: 1.1rem; margin-bottom: 10px;">✨ 大姊姊想對妳說：</b>
+                    <p style="line-height: 1.7; color:#444; font-size: 1.05rem; margin-top:5px;">${record.summary}</p>
+                    
+                    <div style="background:#f0f7ff; padding:15px; border-radius:15px; margin-top:15px; text-align:left;">
+                        <b style="color:var(--accent); display:block; margin-bottom:8px;">💡 小錦囊：</b>
+                        <ul style="padding-left:22px; margin:0; color:#555; line-height: 1.6;">${(record.advice || []).map(a => `<li>${a}</li>`).join('')}</ul>
+                    </div>
+                </div>
+            `;
+        } else {
+            // 老師/家長視角
+            contentHtml = `
+                <div style="margin-bottom: 15px; display:flex; justify-content:space-between; align-items:center; background: #fff; padding: 15px; border-radius: 15px;">
+                    <div><b style="color: #666;">學生代碼：</b> ${record.id}</div>
+                    <div><b style="color: ${record.riskScore >= 5 ? 'var(--danger)' : 'var(--success)'};">情緒警示分數：</b> ${record.riskScore}</div>
+                </div>
+                
+                <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 300px;">
+                        <div class="cards-selected-box" style="background: #fff; margin-top: 0; height: 100%;">
+                            <h4 style="margin-top:0; color:var(--accent);">當日選擇</h4>
+                            <p style="margin:0 0 10px 0;"><b>事件：</b> ${record.selectedEvents && record.selectedEvents.length > 0 ? record.selectedEvents.join('、') : '無'}</p>
+                            <p style="margin:0;"><b>情緒：</b> ${record.selectedEmotions && record.selectedEmotions.length > 0 ? record.selectedEmotions.join('、') : '無'}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="flex: 1; min-width: 300px; text-align: center; background: #fff; border-radius: 15px; padding: 15px; border: 1px solid #eee;">
+                        <b style="color:var(--accent); font-size:0.9rem; display:block; margin-bottom:10px;">心靈畫布紀錄</b>
+                        <div class="saved-painting-container" style="height: 120px; margin-bottom:0;"><canvas id="savedCanvas_${record.timestamp}"></canvas></div>
+                    </div>
+                </div>
+
+                <div style="background: #fff; padding: 20px; border-radius: 15px; margin-top: 20px; border: 1px solid #eee;">
+                    <b style="color: var(--accent); display:block; font-size: 1.1rem; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; margin-bottom: 15px;">AI 心情摘要分析</b>
+                    <p style="line-height: 1.7; color:#444; font-size: 1.05rem;">${record.summary}</p>
+                </div>
+                
+                <div class="ai-advice-box">
+                    <b style="color: var(--danger); font-size: 1.05rem; display:flex; align-items:center; gap:8px;">
+                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        智能 AI 針對大人的輔導建議
+                    </b>
+                    <p style="margin-top:10px; margin-bottom:0; line-height: 1.6; font-size: 1rem; color: #444;">${record.teacherAdvice || "給予孩子多一點陪伴與傾聽的時間。"}</p>
+                </div>
+            `;
+        }
+
+        // 共通的聊天紀錄區塊 (放最下面)
+        contentHtml += `
+            <h4 style="margin-top:30px; color:#888; display:flex; align-items:center; gap:10px;">
+                <span style="flex:1; height:1px; background:#e0e0e0;"></span>
+                詳細對話紀錄
+                <span style="flex:1; height:1px; background:#e0e0e0;"></span>
+            </h4>
+            <div class="chat-log-box" style="background:#fcfcfc;">
+                ${chatHtml}
+            </div>
+        `;
+
+        document.getElementById('detailViewContent').innerHTML = contentHtml;
+        
+        // 重繪保存的心靈畫布
+        setTimeout(() => {
+            if(record.emotionColors && record.emotionColors.length > 0) {
+                drawSavedCanvas(`savedCanvas_${record.timestamp}`, record.emotionColors, record.moodCat || "複雜");
+            }
+        }, 100);
+    }
+
+    window.closeDetailView = function() {
+        document.getElementById('recordDetailContainer').style.display = 'none';
+        document.getElementById('dashboardContainer').style.display = 'flex';
+        currentDetailRecord = null;
+    }
+
+    function drawSavedCanvas(canvasId, colors, style) {
+        const canvas = document.getElementById(canvasId); 
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d'); 
+        const w = canvas.offsetWidth; const h = canvas.offsetHeight;
+        canvas.width = w; canvas.height = h;
+        
+        ctx.fillStyle = "#fafafa"; ctx.fillRect(0,0,w,h);
+        
+        colors.forEach((c) => { 
+            let density = 15;
+            let drawAreaX = 0, drawAreaY = 0, drawAreaW = w, drawAreaH = h;
+            
+            if (style === "難過" || style === "悲傷") {
+                density = 8; 
+                drawAreaW = w * 0.4; drawAreaH = h * 0.4; 
+                drawAreaX = w * 0.5; drawAreaY = h * 0.5; 
+            } else if (style === "憤怒" || style === "羞愧") {
+                density = 35; 
+                drawAreaX = -w*0.2; drawAreaY = -h*0.2; 
+                drawAreaW = w * 1.4; drawAreaH = h * 1.4; 
+            } else if (style === "複雜") {
+                density = 25; 
+            } else if (style === "快樂") {                
+                density = 20; 
+            }
+
+            for(let i=0; i<density; i++){ 
+                ctx.beginPath();
+                
+                const x = drawAreaX + Math.random() * drawAreaW;
+                const y = drawAreaY + Math.random() * drawAreaH;
+                const size = Math.random() * (style === "憤怒" ? 80 : 50) + 10;
+
+                if (style === "憤怒" || style === "羞愧") {
+                    ctx.fillStyle = c + "AA"; 
+                    ctx.strokeStyle = c; 
+                    ctx.lineWidth = Math.random() * 8 + 3; 
+                    ctx.setLineDash([]);
+                    
+                    if(Math.random() > 0.5) {
+                        ctx.moveTo(x, y - size); ctx.lineTo(x + size, y + size*1.5); ctx.lineTo(x - size, y + Math.random()*size); ctx.closePath(); 
+                        ctx.stroke(); ctx.fill();
+                    } else {
+                        ctx.moveTo(x - size, y - size); ctx.lineTo(x + size*2, y + size*2);
+                        ctx.moveTo(x + size, y - size); ctx.lineTo(x - size*2, y + size*2);
+                        ctx.stroke();
+                    }
+                } else if (style === "難過" || style === "悲傷") {
+                    ctx.fillStyle = c + "33"; 
+                    ctx.strokeStyle = c + "66"; 
+                    ctx.lineWidth = Math.random() * 1.5 + 0.5; 
+                    if(Math.random() > 0.5) ctx.setLineDash([5, 10]); 
+                    else ctx.setLineDash([]);
+                    
+                    ctx.ellipse(x, y, size * 0.3, size * 0.6, Math.random()*Math.PI, 0, Math.PI*2);
+                    ctx.stroke(); if(Math.random()>0.3) ctx.fill();
+                } else if (style === "快樂") {
+                    ctx.fillStyle = c + "55"; 
+                    ctx.strokeStyle = c + "88"; 
+                    ctx.lineWidth = Math.random() * 3 + 1;
+                    ctx.setLineDash([]);
+                    
+                    if (Math.random() > 0.5) {
+                        ctx.arc(x, y, size, 0, Math.PI*2); ctx.stroke();
+                        ctx.beginPath(); ctx.arc(x, y, size*0.6, 0, Math.PI*2); ctx.fill();
+                    } else {
+                        ctx.moveTo(x, y); 
+                        ctx.bezierCurveTo(x + size, y - size, x + size*2, y + size, x + size*3, y);
+                        ctx.stroke();
+                    }
+                } else {
+                    ctx.fillStyle = c + "77"; 
+                    ctx.strokeStyle = c + "99"; 
+                    ctx.lineWidth = Math.random() * 5 + 1;
+                    ctx.setLineDash(Math.random()>0.7 ? [2,5] : []); 
+                    
+                    ctx.globalCompositeOperation = 'multiply'; 
+                    ctx.moveTo(x, y);
+                    ctx.bezierCurveTo(x + Math.random()*150-75, y + Math.random()*150-75, 
+                                      x + Math.random()*150-75, y + Math.random()*150-75, 
+                                      x + Math.random()*200-100, y + Math.random()*200-100);
+                    ctx.stroke();
+                    
+                    if(Math.random() > 0.6) {
+                        ctx.beginPath();
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x+Math.random()*size, y+Math.random()*size);
+                        ctx.lineTo(x-Math.random()*size, y+Math.random()*size);
+                        ctx.fill();
+                    }
+                    ctx.globalCompositeOperation = 'source-over'; 
+                }
+            } 
+        });
+        
+        ctx.setLineDash([]); 
+        ctx.fillStyle = "rgba(255,255,255,0.15)";
+        ctx.fillRect(0,0,w,h);
+    }
+
+    window.renderWall = function() {
+        const wall = document.getElementById('cardWall'); wall.innerHTML = '';
+        Object.keys(cardLibrary).filter(id => cardLibrary[id].type === currentTab).forEach(id => {
+            const btn = document.createElement('button'); btn.type = "button"; const card = cardLibrary[id]; btn.className = 'card-btn'; btn.innerText = card.name;
+            if(selectedCards.has(id)) {
+                if (card.type === 'event') {
+                    btn.style.backgroundColor = 'var(--cta-green)';
+                    btn.style.color = 'white';
+                    btn.style.borderColor = 'var(--cta-green)';
+                    btn.style.boxShadow = '0 2px 8px rgba(175, 207, 105, 0.4)';
+                } else {
+                    const c = card.color; 
+                    btn.style.backgroundColor = c; 
+                    btn.style.color = isLightColor(c) ? "#333" : "white"; 
+                    btn.style.borderColor = c; 
+                    btn.style.boxShadow = `0 2px 8px ${c}88`;
+                }
+            }
+            btn.onclick = () => {
+                if(selectedCards.has(id)) selectedCards.delete(id);
+                else { selectedCards.add(id); emotionHistory.push(card.color); if(card.type === 'emotion') lastMoodCat = card.cat; }
+                renderWall(); 
+            };
+            wall.appendChild(btn);
+        });
+    }
+
+    function isLightColor(color) { if (color.startsWith('#')) { const r = parseInt(color.slice(1,3),16), g = parseInt(color.slice(3,5),16), b = parseInt(color.slice(5,7),16); return (r*0.299 + g*0.587 + b*0.114) > 186; } return false; }
+    
+    function speak(text) { 
+        window.speechSynthesis.cancel(); 
+        const u = new SpeechSynthesisUtterance(text); 
+        u.lang = 'zh-TW'; 
+        u.rate = 1.5; 
+        
+        u.onstart = () => {
+            if(!bgm.paused) bgm.volume = 0.05; 
+        };
+
+        u.onend = () => {
+            if(!bgm.paused) bgm.volume = 0.25; 
+            
+            if (window.autoStartMic) {
+                window.autoStartMic = false; 
+                setTimeout(() => {
+                    try { toggleVoiceInput(); } catch(e) {}
+                }, 500);
+            }
+        };
+
+        u.onerror = () => {
+            if(!bgm.paused) bgm.volume = 0.25;
+        };
+
+        window.speechSynthesis.speak(u); 
+    }
+    
+    window.switchTab = function(t) { currentTab = t; document.getElementById('tab-ev-btn').classList.toggle('active', t==='event'); document.getElementById('tab-em-btn').classList.toggle('active', t==='emotion'); renderWall(); }
+    
+    window.sendMessage = function() { 
+        const input = document.getElementById('userInput'); 
+        const text = input.value.trim();
+        if(!text) return; 
+
+        // 修正重點：如果在錄音中按了送出，要打斷錄音避免重複送出
+        if (isRecording && recognition) {
+            isAborted = true; 
+            recognition.abort();
+        }
+
+        processAIResponse(text); 
+        input.value = ""; 
+    }
+
+    async function runBreathingExercise(cycles) { document.body.classList.add('doing-exercise'); for (let i = 0; i < cycles; i++) { appendMessage('ai', "吸氣......放輕鬆......"); await new Promise(r => setTimeout(r, 2000)); appendMessage('ai', "吐氣......慢慢來......"); await new Promise(r => setTimeout(r, 2000)); } document.body.classList.remove('doing-exercise'); }
+    
+    function generateMindPainting() {
+        const canvas = document.getElementById('paintingCanvas'); if (!canvas) return;
+        const ctx = canvas.getContext('2d'); 
+        const w = canvas.offsetWidth; const h = canvas.offsetHeight;
+        canvas.width = w; canvas.height = h;
+        
+        ctx.fillStyle = "#fafafa"; ctx.fillRect(0,0,w,h);
+        if(emotionHistory.length === 0) return;
+
+        const style = lastMoodCat;
+        
+        emotionHistory.forEach((c, index) => { 
+            let density = 15;
+            let drawAreaX = 0, drawAreaY = 0, drawAreaW = w, drawAreaH = h;
+            
+            if (style === "難過" || style === "悲傷") {
+                density = 8; 
+                drawAreaW = w * 0.4; drawAreaH = h * 0.4; 
+                drawAreaX = w * 0.5; drawAreaY = h * 0.5; 
+            } else if (style === "憤怒" || style === "羞愧") {
+                density = 35; 
+                drawAreaX = -w*0.2; drawAreaY = -h*0.2; 
+                drawAreaW = w * 1.4; drawAreaH = h * 1.4; 
+            } else if (style === "複雜") {
+                density = 25; 
+            } else if (style === "快樂") {                
+                density = 20; 
+            }
+
+            for(let i=0; i<density; i++){ 
+                ctx.beginPath();
+                
+                const x = drawAreaX + Math.random() * drawAreaW;
+                const y = drawAreaY + Math.random() * drawAreaH;
+                const size = Math.random() * (style === "憤怒" ? 80 : 50) + 10;
+
+                if (style === "憤怒" || style === "羞愧") {
+                    ctx.fillStyle = c + "AA"; 
+                    ctx.strokeStyle = c; 
+                    ctx.lineWidth = Math.random() * 8 + 3; 
+                    ctx.setLineDash([]);
+                    
+                    if(Math.random() > 0.5) {
+                        ctx.moveTo(x, y - size); ctx.lineTo(x + size, y + size*1.5); ctx.lineTo(x - size, y + Math.random()*size); ctx.closePath(); 
+                        ctx.stroke(); ctx.fill();
+                    } else {
+                        ctx.moveTo(x - size, y - size); ctx.lineTo(x + size*2, y + size*2);
+                        ctx.moveTo(x + size, y - size); ctx.lineTo(x - size*2, y + size*2);
+                        ctx.stroke();
+                    }
+                } else if (style === "難過" || style === "悲傷") {
+                    ctx.fillStyle = c + "33"; 
+                    ctx.strokeStyle = c + "66"; 
+                    ctx.lineWidth = Math.random() * 1.5 + 0.5; 
+                    if(Math.random() > 0.5) ctx.setLineDash([5, 10]); 
+                    else ctx.setLineDash([]);
+                    
+                    ctx.ellipse(x, y, size * 0.3, size * 0.6, Math.random()*Math.PI, 0, Math.PI*2);
+                    ctx.stroke(); if(Math.random()>0.3) ctx.fill();
+                } else if (style === "快樂") {
+                    ctx.fillStyle = c + "55"; 
+                    ctx.strokeStyle = c + "88"; 
+                    ctx.lineWidth = Math.random() * 3 + 1;
+                    ctx.setLineDash([]);
+                    
+                    if (Math.random() > 0.5) {
+                        ctx.arc(x, y, size, 0, Math.PI*2); ctx.stroke();
+                        ctx.beginPath(); ctx.arc(x, y, size*0.6, 0, Math.PI*2); ctx.fill();
+                    } else {
+                        ctx.moveTo(x, y); 
+                        ctx.bezierCurveTo(x + size, y - size, x + size*2, y + size, x + size*3, y);
+                        ctx.stroke();
+                    }
+                } else {
+                    ctx.fillStyle = c + "77"; 
+                    ctx.strokeStyle = c + "99"; 
+                    ctx.lineWidth = Math.random() * 5 + 1;
+                    ctx.setLineDash(Math.random()>0.7 ? [2,5] : []); 
+                    
+                    ctx.globalCompositeOperation = 'multiply'; 
+                    ctx.moveTo(x, y);
+                    ctx.bezierCurveTo(x + Math.random()*150-75, y + Math.random()*150-75, 
+                                      x + Math.random()*150-75, y + Math.random()*150-75, 
+                                      x + Math.random()*200-100, y + Math.random()*200-100);
+                    ctx.stroke();
+                    
+                    if(Math.random() > 0.6) {
+                        ctx.beginPath();
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x+Math.random()*size, y+Math.random()*size);
+                        ctx.lineTo(x-Math.random()*size, y+Math.random()*size);
+                        ctx.fill();
+                    }
+                    ctx.globalCompositeOperation = 'source-over'; 
+                }
+            } 
+        });
+        
+        ctx.setLineDash([]); 
+        ctx.fillStyle = "rgba(255,255,255,0.15)";
+        ctx.fillRect(0,0,w,h);
+    }
+    
+    // --- 麥克風語音辨識功能 (支援即時辨識與手動取消) ---
+    let recognition = null;
+    let isRecording = false;
+    let isAborted = false; // 用來標記是否為手動取消
+
+    window.toggleVoiceInput = function(e) { 
+        if(e) e.preventDefault(); 
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition; 
+        if(!SpeechRecognition) {
+            showToast("您的瀏覽器不支援語音辨識功能喔！", true);
+            return; 
+        }
+
+        // 修正重點：再次點擊麥克風按鈕，會直接取消並清空文字
+        if(isRecording && recognition) {
+            isAborted = true;
+            recognition.abort(); // 強制停止且不觸發 onresult
+            document.getElementById('userInput').value = ""; // 清空輸入框
+            showToast("已取消麥克風", false);
+            return;
+        }
+
+        isAborted = false;
+        recognition = new SpeechRecognition(); 
+        recognition.lang = 'zh-TW'; 
+        // 修正重點：開啟即時辨識，解決延遲問題
+        recognition.interimResults = true; 
+
+        recognition.onstart = () => { 
+            isRecording = true;
+            document.getElementById('micBtn').classList.add('active'); 
+            document.getElementById('userInput').placeholder = "正在聽... (再次點擊麥克風可取消)"; 
+            document.getElementById('userInput').value = ""; 
+        }; 
+        
+        recognition.onresult = (ev) => { 
+            let text = '';
+            for(let i=0; i<ev.results.length; i++){
+                text += ev.results[i][0].transcript;
+            }
+            document.getElementById('userInput').value = text; 
+        }; 
+        
+        recognition.onend = () => { 
+            isRecording = false;
+            document.getElementById('micBtn').classList.remove('active'); 
+            document.getElementById('userInput').placeholder = "說說話吧..."; 
+            
+            // 如果不是手動取消，且輸入框有字，就自動送出
+            if (!isAborted && document.getElementById('userInput').value.trim()) {
+                sendMessage();
+            }
+        }; 
+        
+        try {
+            recognition.start(); 
+        } catch(err) {
+            console.error("麥克風權限或啟動失敗:", err);
+            showToast("麥克風無法啟動，請確認瀏覽器權限", true);
+        }
+    }
+
+    // --- 知情同意書滑動解鎖邏輯 ---
+    const consentBox = document.getElementById('consentBox');
+    const agreeCheck = document.getElementById('agreeCheck');
+    const agreeText = document.getElementById('agreeText');
+    const startStudentBtn = document.getElementById('startStudentBtn');
+
+    if (consentBox && agreeCheck && startStudentBtn) {
+        // 監聽同意書區塊的捲動事件
+        consentBox.addEventListener('scroll', () => {
+            // 判斷是否滑動到底部 (容許 2px 的瀏覽器計算誤差)
+            if (consentBox.scrollTop + consentBox.clientHeight >= consentBox.scrollHeight - 2) {
+                agreeCheck.disabled = false;
+                agreeCheck.style.cursor = 'pointer';
+                agreeText.style.cursor = 'pointer';
+            }
+        });
+
+        // 監聽 Checkbox 的勾選狀態來解鎖按鈕
+        agreeCheck.addEventListener('change', (e) => {
+            startStudentBtn.disabled = !e.target.checked;
+        });
+    }
+</script>
+</body>
+</html>
